@@ -13,6 +13,9 @@ Started: Sat Jan 24 19:46:34 CET 2026
 - When resuming training, use `currentEpoch + 1` as startEpoch since currentEpoch represents the last completed epoch
 - When deleting training runs, also clean up checkpoints (CheckpointManager) and artifacts (ArtifactRepository)
 - Database deletions with SET NULL (like artifacts) don't delete files - explicit cleanup needed
+- Always use `defer { try? handle.close() }` for FileHandle to ensure cleanup on exception
+- When using Pipe() with Process(), always add `defer` block to close pipe file handles before any throwing code
+- Replace deprecated FileHandle methods: `closeFile()` → `close()`, `seekToEndOfFile()` → `seekToEnd()`, `write()` → `write(contentsOf:)`
 
 ---
 
@@ -89,4 +92,28 @@ Started: Sat Jan 24 19:46:34 CET 2026
   - GPUMonitor in LiveTrainingChart.swift is a good example of proper timer handling with @MainActor class
   - Other potential issues found but lower priority: onChange on array.count instead of array itself in InferenceView and RunsView
   - TrainingViewModel.swift:47 still has Swift 6 warning about accessing MainActor static property from nonisolated context
+---
+
+## 2026-01-25 - HUNT-005
+- What was implemented:
+  - Thoroughly explored file/resource management across the codebase
+  - Identified and fixed 3 categories of resource leaks:
+  1. **MLXInferenceService.swift (debugLog function)**: FileHandle was opened but closeFile() was not exception-safe. If seekToEndOfFile() or write() failed, handle would leak.
+     - Fix: Added `defer { try? handle.close() }` and updated to modern FileHandle API
+  2. **PythonExecutor.swift (4 functions)**: Pipe file handles would leak if process.run() threw an exception.
+     - runTraining(), runScript(): Added defer blocks to close stdout/stderr pipes
+     - checkPythonAvailable(): Added defer block (was closing only on success path)
+     - getInstalledPackages(): Added defer block before throwing operations
+  3. **ModelConversionService.swift (convert function)**: Pipe file handles were NEVER closed - completely missing cleanup.
+     - Fix: Added defer block to close stdout/stderr pipes
+- Files changed:
+  - Sources/MacML/Services/MLXInferenceService.swift
+  - Sources/MacML/Services/PythonExecutor.swift
+  - Sources/MacML/Services/ModelConversionService.swift
+- **Learnings for future iterations:**
+  - When using FileHandle, always wrap close() in defer to ensure cleanup
+  - Pipe() creates file descriptors that must be explicitly closed
+  - The `try?` pattern silently swallows errors - use defer to guarantee cleanup regardless of success/failure path
+  - Deprecated FileHandle methods (closeFile, seekToEndOfFile, write) should be replaced with modern throwing versions (close, seekToEnd, write(contentsOf:))
+  - PythonEnvironmentManager also uses Pipes correctly with defer pattern - good reference
 ---

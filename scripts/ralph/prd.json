@@ -70,8 +70,8 @@
         "Build passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Fixed file handle/pipe resource leaks: MLXInferenceService.debugLog() now uses defer for exception-safe close; PythonExecutor runTraining/runScript/checkPythonAvailable/getInstalledPackages all use defer blocks; ModelConversionService.convert() was missing pipe close entirely - added defer block."
     }
   ]
 }
