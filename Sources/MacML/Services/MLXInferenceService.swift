@@ -17,9 +17,9 @@ private func debugLog(_ message: String) {
     if let data = logLine.data(using: .utf8) {
         if FileManager.default.fileExists(atPath: logFile.path) {
             if let handle = try? FileHandle(forWritingTo: logFile) {
-                handle.seekToEndOfFile()
-                handle.write(data)
-                handle.closeFile()
+                defer { try? handle.close() }
+                _ = try? handle.seekToEnd()
+                _ = try? handle.write(contentsOf: data)
             }
         } else {
             try? data.write(to: logFile)

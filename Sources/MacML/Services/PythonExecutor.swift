@@ -136,6 +136,12 @@ actor PythonExecutor {
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
 
+        // Ensure pipe file handles are closed when function exits (success or failure)
+        defer {
+            try? stdoutPipe.fileHandleForReading.close()
+            try? stderrPipe.fileHandleForReading.close()
+        }
+
         // Set environment variables
         var environment = ProcessInfo.processInfo.environment
         environment["PYTHONUNBUFFERED"] = "1"  // Disable buffering
@@ -198,11 +204,6 @@ actor PythonExecutor {
         // Wait for process to complete
         process.waitUntilExit()
 
-        // Close pipe file handles to release resources immediately
-        // Without this, pipes remain open until garbage collected
-        try? stdoutPipe.fileHandleForReading.close()
-        try? stderrPipe.fileHandleForReading.close()
-
         let exitCode = process.terminationStatus
         if exitCode != 0 {
             throw PythonExecutorError.scriptFailed(exitCode: Int(exitCode))
@@ -236,6 +237,12 @@ actor PythonExecutor {
         let stderrPipe = Pipe()
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
+
+        // Ensure pipe file handles are closed when function exits (success or failure)
+        defer {
+            try? stdoutPipe.fileHandleForReading.close()
+            try? stderrPipe.fileHandleForReading.close()
+        }
 
         // Set environment variables
         var environment = ProcessInfo.processInfo.environment
@@ -295,10 +302,6 @@ actor PythonExecutor {
 
         // Wait for process to complete
         process.waitUntilExit()
-
-        // Close pipe file handles to release resources immediately
-        try? stdoutPipe.fileHandleForReading.close()
-        try? stderrPipe.fileHandleForReading.close()
 
         let exitCode = process.terminationStatus
         if exitCode != 0 {
@@ -362,11 +365,12 @@ actor PythonExecutor {
         process.standardOutput = pipe
         process.standardError = pipe
 
+        // Ensure pipe file handle is closed when function exits (success or failure)
+        defer { try? pipe.fileHandleForReading.close() }
+
         do {
             try process.run()
             process.waitUntilExit()
-            // Close pipe file handle to release resources
-            try? pipe.fileHandleForReading.close()
             return process.terminationStatus == 0
         } catch {
             return false
@@ -382,13 +386,14 @@ actor PythonExecutor {
         let pipe = Pipe()
         process.standardOutput = pipe
 
+        // Ensure pipe file handle is closed when function exits (success or failure)
+        let fileHandle = pipe.fileHandleForReading
+        defer { try? fileHandle.close() }
+
         try process.run()
         process.waitUntilExit()
 
-        let fileHandle = pipe.fileHandleForReading
         let data = fileHandle.readDataToEndOfFile()
-        // Close pipe file handle to release resources
-        try? fileHandle.close()
 
         let packages = try JSONDecoder().decode([PipPackage].self, from: data)
 

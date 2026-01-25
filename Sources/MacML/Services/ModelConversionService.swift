@@ -150,6 +150,12 @@ actor ModelConversionService {
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
 
+        // Ensure pipe file handles are closed when function exits (success or failure)
+        defer {
+            try? stdoutPipe.fileHandleForReading.close()
+            try? stderrPipe.fileHandleForReading.close()
+        }
+
         var environment = ProcessInfo.processInfo.environment
         environment["PYTHONUNBUFFERED"] = "1"
         process.environment = environment
