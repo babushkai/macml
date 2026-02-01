@@ -37,3 +37,7 @@ Package.resolved
 # Temporary files
 *.tmp
 *.temp
+
+# Ralph agent tooling
+prd.json
+scripts/ralph/
